@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  node-1:
+    build: .
+    container_name: raftkv-node-1
+    ports:
+      - "8001:8001"
+    environment:
+      - RAFTKV_NODE_ID=node-1
+      - RAFTKV_PORT=8001
+      - RAFTKV_PEERS=node-2:8002,node-3:8003
+      - RAFTKV_DATA_DIR=/data
+    volumes:
+      - node1-data:/data
+    command: ["--node-id", "node-1", "--port", "8001", "--peers", "node-2:8002,node-3:8003", "--data-dir", "/data"]
+    networks:
+      - raftkv-net
+
+  node-2:
+    build: .
+    container_name: raftkv-node-2
+    ports:
+      - "8002:8002"
+    environment:
+      - RAFTKV_NODE_ID=node-2
+      - RAFTKV_PORT=8002
+      - RAFTKV_PEERS=node-1:8001,node-3:8003
+      - RAFTKV_DATA_DIR=/data
+    volumes:
+      - node2-data:/data
+    command: ["--node-id", "node-2", "--port", "8002", "--peers", "node-1:8001,node-3:8003", "--data-dir", "/data"]
+    networks:
+      - raftkv-net
+
+  node-3:
+    build: .
+    container_name: raftkv-node-3
+    ports:
+      - "8003:8003"
+    environment:
+      - RAFTKV_NODE_ID=node-3
+      - RAFTKV_PORT=8003
+      - RAFTKV_PEERS=node-1:8001,node-2:8002
+      - RAFTKV_DATA_DIR=/data
+    volumes:
+      - node3-data:/data
+    command: ["--node-id", "node-3", "--port", "8003", "--peers", "node-1:8001,node-2:8002", "--data-dir", "/data"]
+    networks:
+      - raftkv-net
+
+volumes:
+  node1-data:
+  node2-data:
+  node3-data:
+
+networks:
+  raftkv-net:
+    driver: bridge
