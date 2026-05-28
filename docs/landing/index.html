@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RaftKV — Distributed Key-Value Store with Raft Consensus</title>
+    <style>
+        :root {
+            --bg: #0d1117;
+            --surface: #161b22;
+            --border: #30363d;
+            --text: #e6edf3;
+            --muted: #8b949e;
+            --accent: #58a6ff;
+            --green: #3fb950;
+            --orange: #d29922;
+            --purple: #bc8cff;
+            --red: #f85149;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+        }
+        .container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+        /* Hero */
+        .hero {
+            padding: 80px 0 60px;
+            text-align: center;
+            background: linear-gradient(180deg, #0d1117 0%, #161b22 100%);
+        }
+        .hero-badge {
+            display: inline-block;
+            background: rgba(88, 166, 255, 0.1);
+            border: 1px solid rgba(88, 166, 255, 0.3);
+            color: var(--accent);
+            padding: 4px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            margin-bottom: 24px;
+        }
+        .hero h1 {
+            font-size: 48px;
+            font-weight: 800;
+            margin-bottom: 16px;
+            letter-spacing: -0.02em;
+        }
+        .hero h1 span { color: var(--accent); }
+        .hero p {
+            font-size: 20px;
+            color: var(--muted);
+            max-width: 700px;
+            margin: 0 auto 32px;
+        }
+        .hero-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background: var(--accent);
+            color: #0d1117;
+        }
+        .btn-primary:hover { background: #79c0ff; }
+        .btn-secondary {
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+        .btn-secondary:hover { border-color: var(--accent); }
+
+        /* Architecture */
+        .section {
+            padding: 60px 0;
+            border-top: 1px solid var(--border);
+        }
+        .section-title {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+        .section-sub {
+            color: var(--muted);
+            text-align: center;
+            margin-bottom: 40px;
+            font-size: 18px;
+        }
+
+        /* Architecture diagram */
+        .arch-diagram {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 32px;
+            max-width: 800px;
+            margin: 0 auto;
+            font-family: 'SF Mono', SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            overflow-x: auto;
+            white-space: pre;
+            color: var(--muted);
+        }
+        .arch-diagram .highlight { color: var(--accent); }
+        .arch-diagram .green { color: var(--green); }
+        .arch-diagram .orange { color: var(--orange); }
+
+        /* Features */
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .feature-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            transition: border-color 0.2s;
+        }
+        .feature-card:hover { border-color: var(--accent); }
+        .feature-icon {
+            font-size: 28px;
+            margin-bottom: 12px;
+        }
+        .feature-card h3 {
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+        .feature-card p {
+            color: var(--muted);
+            font-size: 15px;
+        }
+
+        /* Raft states */
+        .state-flow {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin: 40px 0;
+        }
+        .state-box {
+            background: var(--surface);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            padding: 20px 32px;
+            text-align: center;
+            min-width: 140px;
+        }
+        .state-box.follower { border-color: var(--orange); }
+        .state-box.candidate { border-color: var(--purple); }
+        .state-box.leader { border-color: var(--green); }
+        .state-box h4 { font-size: 16px; margin-bottom: 4px; }
+        .state-box p { font-size: 13px; color: var(--muted); }
+        .state-arrow {
+            font-size: 24px;
+            color: var(--muted);
+        }
+
+        /* API table */
+        .api-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--surface);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .api-table th {
+            background: #21262d;
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .api-table td {
+            padding: 10px 16px;
+            border-top: 1px solid var(--border);
+            font-size: 14px;
+        }
+        .method {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 700;
+            font-family: monospace;
+        }
+        .method-get { background: rgba(63, 185, 80, 0.15); color: var(--green); }
+        .method-put { background: rgba(210, 153, 34, 0.15); color: var(--orange); }
+        .method-delete { background: rgba(248, 81, 73, 0.15); color: var(--red); }
+        .method-post { background: rgba(188, 140, 255, 0.15); color: var(--purple); }
+        .endpoint { font-family: monospace; color: var(--accent); }
+
+        /* Code */
+        .code-block {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            overflow-x: auto;
+            font-family: 'SF Mono', SFMono-Regular, Consolas, monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            max-width: 700px;
+            margin: 0 auto;
+        }
+        .code-block .comment { color: var(--muted); }
+        .code-block .keyword { color: var(--purple); }
+        .code-block .string { color: #a5d6ff; }
+        .code-block .func { color: var(--accent); }
+
+        /* Stats */
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            flex-wrap: wrap;
+            margin: 40px 0;
+        }
+        .stat {
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 36px;
+            font-weight: 800;
+            color: var(--accent);
+        }
+        .stat-label {
+            font-size: 14px;
+            color: var(--muted);
+        }
+
+        /* Footer */
+        footer {
+            padding: 40px 0;
+            text-align: center;
+            border-top: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 14px;
+        }
+        footer a { color: var(--accent); text-decoration: none; }
+        footer a:hover { text-decoration: underline; }
+
+        @media (max-width: 600px) {
+            .hero h1 { font-size: 32px; }
+            .hero p { font-size: 16px; }
+            .section-title { font-size: 24px; }
+            .stats { gap: 24px; }
+            .stat-value { font-size: 28px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Hero -->
+    <section class="hero">
+        <div class="container">
+            <div class="hero-badge">🗳️ Raft Consensus Protocol</div>
+            <h1>Raft<span>KV</span></h1>
+            <p>A distributed key-value store built from scratch in Python with the Raft consensus algorithm for strong consistency across a cluster of nodes.</p>
+            <div class="hero-buttons">
+                <a href="https://github.com/hajirufai/raftkv" class="btn btn-primary">
+                    ⭐ View on GitHub
+                </a>
+                <a href="https://dev.to/hajirufai" class="btn btn-secondary">
+                    📝 Read the Article
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Stats -->
+    <section class="section">
+        <div class="container">
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-value">89+</div>
+                    <div class="stat-label">Tests Passing</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value">3,400</div>
+                    <div class="stat-label">Lines of Code</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value">10</div>
+                    <div class="stat-label">API Endpoints</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value">3</div>
+                    <div class="stat-label">Node Cluster</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Architecture -->
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">Architecture</h2>
+            <p class="section-sub">Leader-based replication with Raft consensus</p>
+            <div class="arch-diagram">
+<span class="highlight">Client</span> ──PUT /kv/name──▶ <span class="green">LEADER (Node 1)</span>
+                              │
+                         ┌────┴────┐
+                    Log Entry   Log Entry
+                    Replicate   Replicate
+                         │           │
+                         ▼           ▼
+                  <span class="orange">FOLLOWER</span>     <span class="orange">FOLLOWER</span>
+                  <span class="orange">(Node 2)</span>     <span class="orange">(Node 3)</span>
+                         │           │
+                    ACK ─┘     ACK ─┘
+                         │
+                    Majority ✓
+                         │
+                    <span class="green">COMMITTED</span> → Apply to KV Store
+                         │
+               ◀──{"status":"committed"}──</div>
+        </div>
+    </section>
+
+    <!-- Raft States -->
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">Raft State Machine</h2>
+            <p class="section-sub">Automatic leader election with term-based consistency</p>
+            <div class="state-flow">
+                <div class="state-box follower">
+                    <h4>🔸 Follower</h4>
+                    <p>Receives heartbeats<br>Replicates log entries</p>
+                </div>
+                <div class="state-arrow">→</div>
+                <div class="state-box candidate">
+                    <h4>🔮 Candidate</h4>
+                    <p>Requests votes<br>Runs for leader</p>
+                </div>
+                <div class="state-arrow">→</div>
+                <div class="state-box leader">
+                    <h4>👑 Leader</h4>
+                    <p>Handles all writes<br>Sends heartbeats</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">Features</h2>
+            <p class="section-sub">Everything you need for a distributed KV store</p>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">🗳️</div>
+                    <h3>Leader Election</h3>
+                    <p>Term-based elections with randomized timeouts. Automatic failover when the leader goes down.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">📋</div>
+                    <h3>Log Replication</h3>
+                    <p>Append-only log with conflict detection and resolution. Entries committed when replicated to majority.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🔒</div>
+                    <h3>Strong Consistency</h3>
+                    <p>Linearizable reads and writes. All operations go through the elected leader.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">💾</div>
+                    <h3>Write-Ahead Log</h3>
+                    <p>Durable persistence with crash recovery. JSONL WAL with atomic state saves.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">📸</div>
+                    <h3>State Snapshots</h3>
+                    <p>Log compaction via periodic snapshots. Prevents unbounded log growth.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🐳</div>
+                    <h3>Docker Support</h3>
+                    <p>One-command 3-node cluster with docker-compose. Health checks included.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- API -->
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">API Endpoints</h2>
+            <p class="section-sub">RESTful HTTP API for clients + internal Raft RPC</p>
+            <table class="api-table">
+                <thead>
+                    <tr>
+                        <th>Method</th>
+                        <th>Endpoint</th>
+                        <th>Description</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="method method-get">GET</span></td>
+                        <td class="endpoint">/kv/{key}</td>
+                        <td>Read a value</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method method-put">PUT</span></td>
+                        <td class="endpoint">/kv/{key}</td>
+                        <td>Set a key-value pair</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method method-delete">DELETE</span></td>
+                        <td class="endpoint">/kv/{key}</td>
+                        <td>Delete a key</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method method-get">GET</span></td>
+                        <td class="endpoint">/kv</td>
+                        <td>List all keys and values</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method method-get">GET</span></td>
+                        <td class="endpoint">/cluster/status</td>
+                        <td>Full cluster status</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method method-get">GET</span></td>
+                        <td class="endpoint">/cluster/leader</td>
+                        <td>Current leader info</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method method-get">GET</span></td>
+                        <td class="endpoint">/health</td>
+                        <td>Health check</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method method-post">POST</span></td>
+                        <td class="endpoint">/raft/vote</td>
+                        <td>RequestVote RPC (internal)</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method method-post">POST</span></td>
+                        <td class="endpoint">/raft/append</td>
+                        <td>AppendEntries RPC (internal)</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Quick Start -->
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">Quick Start</h2>
+            <p class="section-sub">Get a cluster running in seconds</p>
+            <div class="code-block">
+<span class="comment"># Clone and install</span>
+$ git clone https://github.com/hajirufai/raftkv.git
+$ cd raftkv && pip install -e .
+
+<span class="comment"># Start a 3-node cluster with Docker</span>
+$ docker-compose up --build
+
+<span class="comment"># Or start nodes manually</span>
+$ raftkv start --node-id node-1 --port 8001 \
+    --peers <span class="string">"localhost:8002,localhost:8003"</span>
+
+<span class="comment"># Use the CLI</span>
+$ raftkv put name <span class="string">"RaftKV"</span>
+$ raftkv get name
+<span class="green">name</span> = RaftKV
+
+<span class="comment"># Or use the HTTP API</span>
+$ curl -X PUT http://localhost:8001/kv/name \
+    -d <span class="string">'{"value": "RaftKV"}'</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <p>Built by <a href="https://github.com/hajirufai">Haji Rufai</a> · <a href="https://linkedin.com/in/hajirufai">LinkedIn</a> · <a href="https://dev.to/hajirufai">dev.to</a></p>
+            <p style="margin-top: 8px;">Based on the <a href="https://raft.github.io/raft.pdf">Raft paper</a> by Diego Ongaro and John Ousterhout</p>
+        </div>
+    </footer>
+</body>
+</html>
