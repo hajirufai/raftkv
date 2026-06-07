@@ -1,0 +1,6 @@
+aiohttp>=3.9.0
+click>=8.1.0
+rich>=13.0.0
+pytest>=7.0.0
+pytest-asyncio>=0.21.0
+pytest-aiohttp>=1.0.0
